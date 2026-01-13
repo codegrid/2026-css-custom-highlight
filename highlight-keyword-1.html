@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo</title>
+  <style>
+  ::highlight(example-1) {
+    background-color: #f06;
+    color: white;
+  }
+
+  ::highlight(example-2) {
+    background-color: blue;
+    color: white;
+  }
+
+  code {
+    padding: 2px;
+    font-family: Consolas, Monaco, Andale Mono, Ubuntu Mono, monospace;
+    background-color: #f5f2f0;
+    overflow-wrap: anywhere;
+  }
+  </style>
+</head>
+<body>
+
+<p>インポート属性として定められている構文は、<code>import</code>文の末尾に<code>with</code>キーワードを続け、その後のブロックにキーと値のペアを記述する、という構文です。</p>
+<hr>
+<p id="example-1">インポート属性として定められている構文は、<code>import</code>文の末尾に<code>with</code>キーワードを続け、その後のブロックにキーと値のペアを記述する、という構文です。</p>
+<p id="example-2">インポート属性として定められている構文は、<code>import</code>文の末尾に<code>with</code>キーワードを続け、その後のブロックにキーと値のペアを記述する、という構文です。</p>
+
+<script>
+const paragraph = document.querySelector("#example-1");
+
+const range = new Range();
+
+range.setStart(paragraph.childNodes[1].firstChild, 0);
+range.setEnd(paragraph.childNodes[2], 1);
+
+const highlight = new Highlight(range);
+
+CSS.highlights.set("example-1", highlight)
+
+// 2
+const paragraph2 = document.querySelector("#example-2");
+
+const range2 = new Range();
+
+range2.setStart(paragraph2.childNodes[3].firstChild, 2);
+range2.setEnd(paragraph2.childNodes[4], 5);
+
+const highlight2 = new Highlight(range2);
+
+CSS.highlights.set("example-2", highlight2)
+</script>
+
+</body>
+</html>

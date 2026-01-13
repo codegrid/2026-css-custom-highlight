@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo</title>
+  <style>
+  ::highlight(my-highlight) {
+    background: yellow;
+  }
+  </style>
+</head>
+<body>
+
+<p id="text">CSS Custom Highlight API は便利です。</p>
+
+<script>
+// 1) ハイライトしたい要素を取る
+const p = document.getElementById("text");
+
+// 2) pの中の「文字そのもの(TextNode)」を取る
+// p.firstChild は "CSS Custom Highlight API は便利です。" という TextNode
+const textNode = p.firstChild;
+
+// 3) Rangeで「どこからどこまで」を決める
+const range = new Range();
+
+// ここでは "CSS" を選びたいので、0〜3
+range.setStart(textNode, 0);
+range.setEnd(textNode, 3);
+
+// 4) RangeをHighlightに入れる
+const highlight = new Highlight(range);
+
+// 5) 名前をつけてブラウザに登録する
+// "my-highlight" が CSS の ::highlight(my-highlight) と対応する
+CSS.highlights.set("my-highlight", highlight);
+</script>
+
+</body>
+</html>
