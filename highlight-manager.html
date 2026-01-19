@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Demo</title>
+  <style>
+  body {
+    font-family:
+      system-ui,
+      -apple-system,
+      'Hiragino Sans',
+      'Noto Sans JP',
+      sans-serif;
+    margin: 20px;
+  }
+  .row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 10px 0 14px;
+  }
+  button,
+  select {
+    padding: 8px 10px;
+  }
+  .pill {
+    padding: 4px 10px;
+    border: 1px solid #ddd;
+    border-radius: 999px;
+    font-size: 12px;
+  }
+  article {
+    border: 1px solid #ddd;
+    border-radius: 12px;
+    padding: 14px;
+    line-height: 1.9;
+    white-space: pre-wrap;
+  }
+
+  /* ラベル別の見た目 */
+  ::highlight(important) {
+    background: color-mix(in srgb, #ffeb3b 55%, transparent);
+  }
+  ::highlight(todo) {
+    background: color-mix(in srgb, #ff5252 22%, transparent);
+    text-decoration: underline;
+  }
+  ::highlight(good) {
+    background: color-mix(in srgb, #00c853 22%, transparent);
+  }
+  </style>
+</head>
+<body>
+
+<h1>CSS Custom Highlight API：選択範囲を「注釈ハイライト」として保存</h1>
+
+<div class="row">
+  <label>
+    ラベル:
+    <select id="label">
+      <option value="important">重要</option>
+      <option value="todo">要確認</option>
+      <option value="good">良い</option>
+    </select>
+  </label>
+  <button id="add">選択範囲を追加</button>
+  <button id="clear">全消し</button>
+  <span class="pill" id="stat">重要:0 / 要確認:0 / 良い:0</span>
+</div>
+
+<article id="content">
+Custom Highlight API は、DOM を書き換えずに特定範囲のテキストを装飾できる API です。
+テキスト選択（Selection）から Range を取り出して Highlight に登録すると、
+注釈・レビュー・読書メモのような UI を簡単に実装できます。
+
+このデモでは、文章をドラッグで選択して「追加」ボタンを押すだけで、
+ラベル別（重要/要確認/良い）にハイライトが蓄積されます。
+</article>
+
+<script>
+  // ========================================
+  // 定数定義
+  // ========================================
+  // ラベルの種類と表示名を定義
+  const LABEL_TYPES = {
+    important: '重要',
+    todo: '要確認',
+    good: '良い',
+  };
+
+  // プレビュー表示時の最大文字数
+  const PREVIEW_MAX_LENGTH = 80;
+
+  // ========================================
+  // 状態管理
+  // ========================================
+  // ラベルごとに Range オブジェクトを保存する配列
+  const store = Object.keys(LABEL_TYPES).reduce((acc, key) => {
+    acc[key] = [];
+    return acc;
+  }, {});
+
+  // ========================================
+  // DOM要素の取得
+  // ========================================
+  const labelEl = document.getElementById('label');
+  const addBtn = document.getElementById('add');
+  const clearBtn = document.getElementById('clear');
+  const statEl = document.getElementById('stat');
+  const content = document.getElementById('content');
+
+  // ========================================
+  // レンダリング処理
+  // ========================================
+  // store の内容を CSS Custom Highlight API に反映し、統計情報を更新
+  function render() {
+    for (const key of Object.keys(store)) {
+      CSS.highlights.delete(key);
+      if (store[key].length) {
+        CSS.highlights.set(key, new Highlight(...store[key]));
+      }
+    }
+    statEl.textContent = `重要:${store.important.length} / 要確認:${store.todo.length} / 良い:${store.good.length}`;
+  }
+
+  // ========================================
+  // 選択範囲の取得
+  // ========================================
+  // content 要素内で選択されている Range を取得（範囲外や未選択なら null）
+  function getSelectionRangeInsideContent() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+
+    const range = sel.getRangeAt(0);
+
+    const common = range.commonAncestorContainer;
+    const isInside = content.contains(
+      common.nodeType === 1 ? common : common.parentNode,
+    );
+    if (!isInside) return null;
+
+    if (range.collapsed) return null;
+    return range;
+  }
+
+  // ========================================
+  // ハイライト追加処理
+  // ========================================
+  // 「追加」ボタンクリック時に選択範囲をハイライトとして保存
+  addBtn.addEventListener('click', () => {
+    const range = getSelectionRangeInsideContent();
+    if (!range) return;
+
+    const key = labelEl.value;
+
+    // Selection の Range は生ものなので clone して保存
+    store[key].push(range.cloneRange());
+
+    // 選択解除
+    window.getSelection()?.removeAllRanges();
+
+    render();
+  });
+
+  // ========================================
+  // クリア処理
+  // ========================================
+  // 「クリア」ボタンクリック時に全ハイライトを削除
+  clearBtn.addEventListener('click', () => {
+    const ok = confirm(
+      `ハイライトをすべて削除しますか？`,
+    );
+    if (!ok) return;
+    for (const key of Object.keys(store)) store[key] = [];
+    render();
+  });
+
+  // ========================================
+  // 座標からキャレット位置を取得
+  // ========================================
+  // クリック座標から「その位置の (node, offset)」を取得
+  function caretFromPoint(x, y) {
+    const pos = document.caretPositionFromPoint(x, y);
+    if (!pos) return null;
+    return { node: pos.offsetNode, offset: pos.offset };
+  }
+
+  // ========================================
+  // Range 内の点の判定
+  // ========================================
+  // 指定した (node, offset) が range 内にあるかを判定
+  // comparePoint が 0 を返せば範囲内（例外になることもあるので try/catch）
+  function rangeContainsPoint(range, node, offset) {
+    try {
+      return range.comparePoint(node, offset) === 0;
+    } catch {
+      return false;
+    }
+  }
+
+  // ========================================
+  // クリック位置のハイライト検出
+  // ========================================
+  // クリック位置に "当たってる" ハイライトを1つ探す
+  // 複数ある場合は最も短いものを優先
+  function findHighlightAtPoint(x, y) {
+    const caret = caretFromPoint(x, y);
+    if (!caret) return null;
+
+    if (
+      !content.contains(
+        caret.node.nodeType === 1 ? caret.node : caret.node.parentNode,
+      )
+    )
+      return null;
+
+    let hit = null; // { key, index, range, text, len }
+    for (const key of Object.keys(store)) {
+      const ranges = store[key];
+      for (let i = 0; i < ranges.length; i++) {
+        const r = ranges[i];
+        if (rangeContainsPoint(r, caret.node, caret.offset)) {
+          const text = r.toString();
+          // 空の Range でも削除できるように最小長を1とする
+          const len = text.length || 1;
+          if (!hit || len < hit.len) hit = { key, index: i, range: r, text, len };
+        }
+      }
+    }
+    return hit; // null ならヒットなし
+  }
+
+  // ========================================
+  // ハイライト削除処理
+  // ========================================
+  // 指定したハイライトを store から削除して再レンダリング
+  function deleteHighlightHit(hit) {
+    store[hit.key].splice(hit.index, 1);
+    render();
+  }
+
+  // ========================================
+  // クリックでハイライト削除
+  // ========================================
+  // content 要素内をクリックした時、ハイライトがあれば確認して削除
+  content.addEventListener('click', (e) => {
+    const sel = window.getSelection();
+    // 範囲選択中は削除処理をスキップ
+    if (!sel || !sel.isCollapsed) return;
+
+    const hit = findHighlightAtPoint(e.clientX, e.clientY);
+    if (!hit) return;
+
+    const labelName = LABEL_TYPES[hit.key] ?? hit.key;
+
+    // 長すぎると読みにくいのでプレビュー用に短縮
+    const preview = hit.text.replace(/\s+/g, ' ').trim();
+    const clipped =
+      preview.length > PREVIEW_MAX_LENGTH
+        ? preview.slice(0, PREVIEW_MAX_LENGTH) + '…'
+        : preview;
+
+    const ok = confirm(
+      `このハイライトを削除しますか？\n\n[${labelName}] ${clipped}`,
+    );
+    if (!ok) return;
+
+    deleteHighlightHit(hit);
+  });
+
+  // ========================================
+  // 初期化
+  // ========================================
+  // ページ読み込み時に一度レンダリング
+  render();
+</script>
+
+
+</body>
+</html>
